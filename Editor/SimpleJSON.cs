@@ -39,6 +39,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace UnityZed.SimpleJSON
 {
@@ -165,7 +166,7 @@ namespace UnityZed.SimpleJSON
 
         public static bool forceASCII = false; // Use Unicode by default
         public static bool longAsString = false; // lazy creator creates a JSONString instead of JSONNumber
-        public static bool allowLineComments = true; // allow "//"-style comments at the end of a line
+        public static bool allowLineComments = true; // allow JSONC line and block comments
 
         public abstract JSONNodeType Tag { get; }
 
@@ -519,199 +520,174 @@ namespace UnityZed.SimpleJSON
             return result;
         }
 
-        private static JSONNode ParseElement(string token, bool quoted)
-        {
-            if (quoted)
-                return token;
-            if (token.Length <= 5)
-            {
-                string tmp = token.ToLower();
-                if (tmp == "false" || tmp == "true")
-                    return tmp == "true";
-                if (tmp == "null")
-                    return JSONNull.CreateOrGet();
-            }
-            double val;
-            if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out val))
-                return val;
-            else
-                return token;
-        }
+        // Source offsets for inserting entries without reserializing a parsed container.
+        internal int ClosingOffset { get; private set; }
+        internal int SeparatorOffset { get; private set; }
+
+        private static readonly Regex sNumber =
+            new Regex(@"\G-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
 
         public static JSONNode Parse(string aJSON)
         {
-            Stack<JSONNode> stack = new Stack<JSONNode>();
-            JSONNode ctx = null;
-            int i = 0;
-            StringBuilder Token = new StringBuilder();
-            string TokenName = "";
-            bool QuoteMode = false;
-            bool TokenIsQuoted = false;
-            bool HasNewlineChar = false;
-            while (i < aJSON.Length)
+            int i = aJSON.StartsWith("\uFEFF", StringComparison.Ordinal) ? 1 : 0;
+
+            FormatException Error(string message) => new FormatException($"JSON at offset {i}: {message}");
+
+            bool Take(char c)
             {
-                switch (aJSON[i])
-                {
-                    case '{':
-                        if (QuoteMode)
-                        {
-                            Token.Append(aJSON[i]);
-                            break;
-                        }
-                        stack.Push(new JSONObject());
-                        if (ctx != null)
-                        {
-                            ctx.Add(TokenName, stack.Peek());
-                        }
-                        TokenName = "";
-                        Token.Length = 0;
-                        ctx = stack.Peek();
-                        HasNewlineChar = false;
-                        break;
-
-                    case '[':
-                        if (QuoteMode)
-                        {
-                            Token.Append(aJSON[i]);
-                            break;
-                        }
-
-                        stack.Push(new JSONArray());
-                        if (ctx != null)
-                        {
-                            ctx.Add(TokenName, stack.Peek());
-                        }
-                        TokenName = "";
-                        Token.Length = 0;
-                        ctx = stack.Peek();
-                        HasNewlineChar = false;
-                        break;
-
-                    case '}':
-                    case ']':
-                        if (QuoteMode)
-                        {
-
-                            Token.Append(aJSON[i]);
-                            break;
-                        }
-                        if (stack.Count == 0)
-                            throw new Exception("JSON Parse: Too many closing brackets");
-
-                        stack.Pop();
-                        if (Token.Length > 0 || TokenIsQuoted)
-                            ctx.Add(TokenName, ParseElement(Token.ToString(), TokenIsQuoted));
-                        if (ctx != null)
-                            ctx.Inline = !HasNewlineChar;
-                        TokenIsQuoted = false;
-                        TokenName = "";
-                        Token.Length = 0;
-                        if (stack.Count > 0)
-                            ctx = stack.Peek();
-                        break;
-
-                    case ':':
-                        if (QuoteMode)
-                        {
-                            Token.Append(aJSON[i]);
-                            break;
-                        }
-                        TokenName = Token.ToString();
-                        Token.Length = 0;
-                        TokenIsQuoted = false;
-                        break;
-
-                    case '"':
-                        QuoteMode ^= true;
-                        TokenIsQuoted |= QuoteMode;
-                        break;
-
-                    case ',':
-                        if (QuoteMode)
-                        {
-                            Token.Append(aJSON[i]);
-                            break;
-                        }
-                        if (Token.Length > 0 || TokenIsQuoted)
-                            ctx.Add(TokenName, ParseElement(Token.ToString(), TokenIsQuoted));
-                        TokenIsQuoted = false;
-                        TokenName = "";
-                        Token.Length = 0;
-                        TokenIsQuoted = false;
-                        break;
-
-                    case '\r':
-                    case '\n':
-                        HasNewlineChar = true;
-                        break;
-
-                    case ' ':
-                    case '\t':
-                        if (QuoteMode)
-                            Token.Append(aJSON[i]);
-                        break;
-
-                    case '\\':
-                        ++i;
-                        if (QuoteMode)
-                        {
-                            char C = aJSON[i];
-                            switch (C)
-                            {
-                                case 't':
-                                    Token.Append('\t');
-                                    break;
-                                case 'r':
-                                    Token.Append('\r');
-                                    break;
-                                case 'n':
-                                    Token.Append('\n');
-                                    break;
-                                case 'b':
-                                    Token.Append('\b');
-                                    break;
-                                case 'f':
-                                    Token.Append('\f');
-                                    break;
-                                case 'u':
-                                    {
-                                        string s = aJSON.Substring(i + 1, 4);
-                                        Token.Append((char)int.Parse(
-                                            s,
-                                            System.Globalization.NumberStyles.AllowHexSpecifier));
-                                        i += 4;
-                                        break;
-                                    }
-                                default:
-                                    Token.Append(C);
-                                    break;
-                            }
-                        }
-                        break;
-                    case '/':
-                        if (allowLineComments && !QuoteMode && i + 1 < aJSON.Length && aJSON[i + 1] == '/')
-                        {
-                            while (++i < aJSON.Length && aJSON[i] != '\n' && aJSON[i] != '\r') ;
-                            break;
-                        }
-                        Token.Append(aJSON[i]);
-                        break;
-                    case '\uFEFF': // remove / ignore BOM (Byte Order Mark)
-                        break;
-
-                    default:
-                        Token.Append(aJSON[i]);
-                        break;
-                }
+                if (i == aJSON.Length || aJSON[i] != c)
+                    return false;
                 ++i;
+                return true;
             }
-            if (QuoteMode)
+
+            void SkipTrivia()
             {
-                throw new Exception("JSON Parse: Quotation marks seems to be messed up.");
+                while (i < aJSON.Length)
+                {
+                    char c = aJSON[i];
+                    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+                    {
+                        ++i;
+                        continue;
+                    }
+                    if (!allowLineComments || c != '/' || i + 1 >= aJSON.Length)
+                        return;
+                    if (aJSON[i + 1] == '/')
+                    {
+                        i += 2;
+                        while (i < aJSON.Length && aJSON[i] != '\n' && aJSON[i] != '\r')
+                            ++i;
+                    }
+                    else if (aJSON[i + 1] == '*')
+                    {
+                        int end = aJSON.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                        if (end < 0)
+                            throw Error("Unterminated block comment.");
+                        i = end + 2;
+                    }
+                    else
+                        return;
+                }
             }
-            if (ctx == null)
-                return ParseElement(Token.ToString(), TokenIsQuoted);
-            return ctx;
+
+            string ReadString()
+            {
+                if (!Take('"'))
+                    throw Error("Expected a quoted string.");
+                var value = new StringBuilder();
+                while (i < aJSON.Length)
+                {
+                    char c = aJSON[i++];
+                    if (c == '"')
+                        return value.ToString();
+                    if (c < ' ')
+                        throw Error("Unescaped control character in string.");
+                    if (c == '\\')
+                    {
+                        if (i == aJSON.Length)
+                            break;
+                        c = aJSON[i++];
+                        switch (c)
+                        {
+                            case '"': case '\\': case '/': break;
+                            case 'b': c = '\b'; break;
+                            case 'f': c = '\f'; break;
+                            case 'n': c = '\n'; break;
+                            case 'r': c = '\r'; break;
+                            case 't': c = '\t'; break;
+                            case 'u':
+                                if (i + 4 > aJSON.Length || !ushort.TryParse(aJSON.Substring(i, 4),
+                                    NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
+                                    throw Error("Invalid Unicode escape.");
+                                c = (char)code;
+                                i += 4;
+                                break;
+                            default: throw Error("Invalid string escape.");
+                        }
+                    }
+                    value.Append(c);
+                }
+                throw Error("Unterminated string.");
+            }
+
+            var stack = new Stack<(JSONNode node, int start)>();
+            JSONNode ReadValue()
+            {
+                SkipTrivia();
+                if (i == aJSON.Length)
+                    throw Error("Expected a value.");
+                char c = aJSON[i];
+                if (c == '{' || c == '[')
+                {
+                    JSONNode container = c == '{' ? (JSONNode)new JSONObject() : new JSONArray();
+                    container.SeparatorOffset = -1;
+                    stack.Push((container, i++));
+                    return container;
+                }
+                if (c == '"')
+                    return ReadString();
+
+                if (c == 't' || c == 'f' || c == 'n')
+                {
+                    string token = c == 't' ? "true" : c == 'f' ? "false" : "null";
+                    if (string.CompareOrdinal(aJSON, i, token, 0, token.Length) != 0)
+                        throw Error("Invalid literal.");
+                    i += token.Length;
+                    if (c == 'n')
+                        return JSONNull.CreateOrGet();
+                    return c == 't';
+                }
+
+                var number = sNumber.Match(aJSON, i);
+                if (!number.Success || !double.TryParse(number.Value, NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out var numericValue))
+                    throw Error("Expected a JSON value.");
+                i += number.Length;
+                return numericValue;
+            }
+
+            var root = ReadValue();
+            while (stack.Count > 0)
+            {
+                SkipTrivia();
+                if (i == aJSON.Length)
+                    break;
+                var (node, start) = stack.Peek();
+                if (Take(node.IsObject ? '}' : ']'))
+                {
+                    node.ClosingOffset = i - 1;
+                    node.Inline = aJSON.IndexOf('\n', start, i - start) < 0 && aJSON.IndexOf('\r', start, i - start) < 0;
+                    stack.Pop();
+                    if (stack.Count > 0)
+                        stack.Peek().node.SeparatorOffset = i;
+                    continue;
+                }
+                if (node.SeparatorOffset >= 0)
+                {
+                    if (!Take(','))
+                        throw Error("Expected a comma or closing delimiter.");
+                    node.SeparatorOffset = -1;
+                    continue;
+                }
+
+                string key = null;
+                if (node.IsObject)
+                {
+                    key = ReadString();
+                    SkipTrivia();
+                    if (!Take(':'))
+                        throw Error("Expected a colon after property name.");
+                }
+                node.Add(key, ReadValue());
+                node.SeparatorOffset = i;
+            }
+            if (stack.Count != 0)
+                throw Error("Missing closing delimiter.");
+            SkipTrivia();
+            if (i != aJSON.Length)
+                throw Error("Unexpected content after root value.");
+            return root;
         }
 
     }
