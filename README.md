@@ -39,11 +39,11 @@
 ### 打开项目或脚本
 
 - 如果只是从 Unity 中打开项目，不指定具体脚本文件，则会把项目根目录传给 Zed。
-- 如果是双击脚本或从 Console 跳转，每次事务都会先发送仅包含项目根目录的请求：首次遵循窗口策略，后续显式使用 `--existing` 重新匹配并激活 Unity 工程；普通 CLI 完成后，再发送仅包含目标文件和行列的请求。
+- 如果是双击脚本或从 Console 跳转，每次事务都会先发送仅包含项目根目录的请求：按当前窗口策略打开 Unity 工程；普通 CLI 完成后，再发送仅包含目标文件和行列的请求。
 - 工程根目录和其子文件不会出现在同一个 CLI 请求中，避免旧版 Zed 在首次创建时把文件持久化为与工程并列的独立 worktree。
 - 不再通过探测 Zed 进程或固定延迟等待首次启动，两个阶段使用 Zed CLI 自身的退出响应进行排序。
 - Console 的重复和连续打开请求会被去重并串行处理，运行期间只保留最新待处理目标，避免多个 CLI 同时创建或匹配工作区。
-- `Packages/...` 逻辑路径会通过 Unity Package Manager 解析到真实物理路径。
+- `Packages/...` 逻辑路径会通过 Unity Package Manager 解析到真实物理路径。项目外的包文件也分两次打开，以兼容 Zed 0.232.3 之前的版本；若其他 Zed 窗口已包含该文件，Zed 可能在那个窗口打开它。
 
 > 如果旧版本插件已经创建过名称类似 `ProjectName, File.cs` 的污染工作区，需要在 Zed 中关闭这些工作区。它们已被 Zed 写入会话数据库，更新插件不会主动修改 Zed 的用户数据；清理一次后，新请求不会再次创建这种并列文件根。
 
@@ -52,7 +52,7 @@
 可在 Unity `Edit > Preferences > External Tools` 的 Zed 区域配置：
 
 - `Reuse existing Zed window`：显式使用 Zed 的 `--existing` 行为。
-- `Follow Zed CLI setting`：默认选项，遵循 Zed 的 `cli_default_open_behavior` 设置。
+- `Follow Zed CLI setting`：默认选项。首次打开或切回此选项时遵循 Zed 的 `cli_default_open_behavior`，随后用 `--existing` 复用项目窗口。
 - `Always open a new window`：每次请求都新建窗口；从 Console 连续跳转时也可能创建多个窗口。
 
 ### `.zed/settings.json` 同步

@@ -103,20 +103,9 @@ namespace UnityZed
         /// <summary>Zed 进程管理器（负责启动 Zed 并传入参数）</summary>
         private ZedProcess m_Process;
         /// <summary>用户偏好设置界面管理器</summary>
-        private readonly ZedPreferences m_Preferences;
-        /// <summary>Zed 配置文件同步管理器（.zed/settings.json）</summary>
-        private readonly ZedSettings m_Settings;
-        /// <summary>Visual Studio 风格的项目生成器（用于 .csproj 和 solution 同步）</summary>
-        private readonly IGenerator m_Generator;
-
-        public ZedExternalCodeEditor()
-        {
-            // Unity 可能在 Initialize(path) 之前调用同步或偏好设置接口，
-            // 因此只有依赖所选安装路径的进程管理器延迟初始化。
-            m_Generator = CreateSdkStyleGeneration();
-            m_Preferences = new ZedPreferences(m_Generator);
-            m_Settings = new ZedSettings();
-        }
+        private ZedPreferences m_Preferences;
+        private readonly ZedSettings m_Settings = new ZedSettings();
+        private readonly Lazy<IGenerator> m_Generator = new Lazy<IGenerator>(CreateSdkStyleGeneration);
 
         /// <summary>
         /// 初始化编辑器集成——当用户在 Unity 外部工具设置中选择 Zed 时调用。
@@ -159,13 +148,11 @@ namespace UnityZed
             if (!string.IsNullOrEmpty(filePath) && !ShouldOpenInZed(filePath))
                 return false;
 
-            // 打开文件前同步项目文件，确保代码补全和符号跳转信息是最新的
-            m_Generator?.Sync();
-
-            // 同步 Zed 本地配置（如 file_scan_exclusions）
-            m_Settings.Sync();
-
-            return m_Process.OpenProject(filePath, line, column);
+            return m_Process.OpenProject(filePath, line, column, duplicate =>
+            {
+                if (!duplicate || m_Generator.Value?.HasSolutionBeenGenerated() == false)
+                    SyncAll();
+            });
         }
 
         /// <summary>
@@ -174,13 +161,7 @@ namespace UnityZed
         /// </summary>
         public void SyncAll()
         {
-            if (m_Generator == null)
-            {
-                m_Settings.Sync();
-                return;
-            }
-
-            m_Generator.Sync();
+            m_Generator.Value?.Sync();
             m_Settings.Sync();
         }
 
@@ -190,11 +171,11 @@ namespace UnityZed
         /// </summary>
         public void SyncIfNeeded(string[] addedFiles, string[] deletedFiles, string[] movedFiles, string[] movedFromFiles, string[] importedFiles)
         {
-            if (m_Generator == null)
+            if (m_Generator.Value == null)
                 return;
 
             // 将所有有变动的文件合并后交给生成器处理
-            m_Generator.SyncIfNeeded(addedFiles.Union(deletedFiles).Union(movedFiles).Union(movedFromFiles), importedFiles);
+            m_Generator.Value.SyncIfNeeded(addedFiles.Union(deletedFiles).Union(movedFiles).Union(movedFromFiles), importedFiles);
         }
 
         //
@@ -203,7 +184,11 @@ namespace UnityZed
 
         /// <summary>在 Unity 的 External Tools 设置页面绘制 Zed 相关的配置 UI</summary>
         public void OnGUI()
-            => m_Preferences.OnGUI();
+        {
+            if (m_Preferences == null)
+                m_Preferences = new ZedPreferences(m_Generator.Value);
+            m_Preferences.OnGUI();
+        }
 
         /// <summary>
         /// 判断某个文件是否适合交给 Zed 这类代码编辑器打开。
@@ -213,7 +198,7 @@ namespace UnityZed
         /// </summary>
         private bool ShouldOpenInZed(string filePath)
         {
-            if (m_Generator != null && m_Generator.IsSupportedFile(filePath))
+            if (m_Generator.Value?.IsSupportedFile(filePath) == true)
                 return true;
 
             var extension = System.IO.Path.GetExtension(filePath);

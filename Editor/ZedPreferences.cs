@@ -76,7 +76,10 @@ namespace UnityZed
             EditorGUILayout.Space();
 
             if (m_Generator == null)
+            {
+                EditorGUILayout.HelpBox("No compatible Visual Studio project generator was found. Automatic solution and project file generation is disabled.", MessageType.Warning);
                 return;
+            }
 
             // 为各类包生成 .csproj 的开关选项
             EditorGUILayout.LabelField("Generate .csproj files for:");
@@ -88,7 +91,8 @@ namespace UnityZed
             SettingsButton(ProjectGenerationFlag.BuiltIn, "Built-in packages", "", m_Generator);
             SettingsButton(ProjectGenerationFlag.LocalTarBall, "Local tarball", "", m_Generator);
             SettingsButton(ProjectGenerationFlag.Unknown, "Packages from unknown sources", "", m_Generator);
-            SettingsButton(ProjectGenerationFlag.PlayerAssemblies, "Player projects", "For each player project generate an additional csproj with the name 'project-player.csproj'", m_Generator);
+            if (m_Generator.GetType().Name != "SdkStyleProjectGeneration")
+                SettingsButton(ProjectGenerationFlag.PlayerAssemblies, "Player projects", "For each player project generate an additional csproj with the name 'project-player.csproj'", m_Generator);
             RegenerateProjectFiles(m_Generator);
             EditorGUI.indentLevel--;
         }
@@ -103,9 +107,9 @@ namespace UnityZed
 
             var labels = new[]
             {
-                new GUIContent("Reuse existing Zed window", "优先复用现有窗口，并在工程激活后打开目标脚本。"),
-                new GUIContent("Follow Zed CLI setting", "默认选项。不指定窗口策略，遵循 Zed 的 cli_default_open_behavior 设置。"),
-                new GUIContent("Always open a new window", "每次 Unity 发起打开请求时都要求 Zed 新建窗口，连续打开脚本可能产生多个窗口。"),
+                new GUIContent("Reuse existing Zed window", "Ask Zed to reuse an existing window when opening the project."),
+                new GUIContent("Follow Zed CLI setting", "Use cli_default_open_behavior for the first project open, then reuse the project window."),
+                new GUIContent("Always open a new window", "Open the project in a new Zed window for each request."),
             };
 
             var selectedIndex = (int)OpenBehavior;
