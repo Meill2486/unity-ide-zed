@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("com.zh.unity-zed.Editor.Tests")]
+[assembly: InternalsVisibleTo("com.meill2486.ide.zed.Editor.Tests")]
