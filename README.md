@@ -8,7 +8,7 @@
 - Zed 0.232.2+。这是首个支持 `--existing`（`-e`）的正式版本，打开脚本时需要此参数。
 - Visual Studio Editor 包（`com.unity.ide.visualstudio`）2.0.20+，由 UPM 作为依赖安装。
 
-在 Package Manager 中选择 **Add package from git URL**，将 `<your-repo-url>` 替换为本包的实际 Git 仓库地址。也可以将整个包（含仓库中的 `.meta` 文件）复制到项目的 `Packages/com.zh.unity-zed/`。
+在 Package Manager 中选择 **Add package from git URL**，输入 `https://github.com/Meill2486/unity-zed.git`。如需固定到 0.2.0 版本，请使用 `https://github.com/Meill2486/unity-zed.git#v0.2.0`。也可以将整个包（含仓库中的 `.meta` 文件）复制到项目的 `Packages/com.zh.unity-zed/`。
 
 ## 选择 Zed
 
@@ -45,3 +45,7 @@
 1. 在 **Preferences > External Tools** 选中 Zed，双击 Project 窗口中的 C# 脚本，确认 Zed 打开对应工程和文件。
 2. 双击 Console 中带文件位置的日志，确认定位到对应脚本和行。
 3. 要运行包内测试，请在项目的 `Packages/manifest.json` 顶层启用 `"testables": ["com.zh.unity-zed"]`（已有列表时追加包名），然后在 **Window > General > Test Runner > EditMode** 中运行 `Tests/Editor` 下的测试。
+
+## 开源协议
+
+本项目采用 [MIT 协议](LICENSE)。第三方组件的版权与许可声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
