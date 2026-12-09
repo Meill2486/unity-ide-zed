@@ -1,5 +1,5 @@
 {
-  "name": "com.zh.unity-zed",
+  "name": "com.meill2486.ide.zed",
   "displayName": "Zed Editor",
   "description": "Zed Editor Integration For Unity",
   "version": "0.2.0",
@@ -14,11 +14,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Meill2486/unity-zed.git"
+    "url": "https://github.com/Meill2486/unity-ide-zed.git"
   },
-  "documentationUrl": "https://github.com/Meill2486/unity-zed#readme",
-  "changelogUrl": "https://github.com/Meill2486/unity-zed/blob/main/CHANGELOG.md",
-  "licensesUrl": "https://github.com/Meill2486/unity-zed/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/Meill2486/unity-ide-zed#readme",
+  "changelogUrl": "https://github.com/Meill2486/unity-ide-zed/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Meill2486/unity-ide-zed/blob/main/LICENSE",
   "keywords": [
     "unity",
     "zed",

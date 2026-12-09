@@ -1,7 +1,7 @@
 {
-  "name": "com.zh.unity-zed.Editor.Tests",
+  "name": "com.meill2486.ide.zed.Editor.Tests",
   "references": [
-    "com.zh.unity-zed",
+    "com.meill2486.ide.zed",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],
