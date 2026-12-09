@@ -1,0 +1,22 @@
+# Unity-generated directories
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# Generated project files
+/*.csproj
+/*.sln
+/*.slnx
+/*.csproj.user
+
+# Local IDE settings
+/.openidea/
+/.vs/
+/.idea/
+/.zed/
+
+# OS metadata
+.DS_Store
+Thumbs.db
