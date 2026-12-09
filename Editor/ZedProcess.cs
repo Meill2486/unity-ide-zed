@@ -17,7 +17,7 @@ namespace UnityZed
     public class ZedProcess
     {
         /// <summary>Zed 可执行文件的完整路径</summary>
-        private readonly NPath m_ExecPath;
+        private readonly string m_ExecPath;
         /// <summary>Zed CLI 可执行文件的完整路径；Windows 下优先使用它转发热启动请求</summary>
         private readonly NPath m_CliPath;
         /// <summary>当前 Unity 项目的根目录路径</summary>
@@ -43,7 +43,7 @@ namespace UnityZed
         public ZedProcess(string execPath)
         {
             m_ExecPath = execPath;
-            m_CliPath = ZedDiscovery.ResolveCliPath(m_ExecPath);
+            m_CliPath = ZedDiscovery.ResolveCliPath(execPath, Application.platform);
             // 项目根目录 = Application.dataPath 的父目录（即 Assets 上一层）
             m_ProjectPath = new NPath(Application.dataPath).Parent;
         }
@@ -57,6 +57,12 @@ namespace UnityZed
         /// <returns>是否成功启动进程</returns>
         public bool OpenProject(string filePath = "", int line = -1, int column = -1)
         {
+            if (m_CliPath == null || !System.IO.File.Exists(m_CliPath.ToString()))
+            {
+                UnityEngine.Debug.LogError($"[ZedProcess] Cannot find the Zed CLI for '{m_ExecPath}'. Select the CLI from this installation in Preferences > External Tools or reinstall Zed.");
+                return false;
+            }
+
             try
             {
                 var normalizedFilePath = string.IsNullOrEmpty(filePath)

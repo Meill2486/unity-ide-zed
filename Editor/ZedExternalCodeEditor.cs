@@ -124,7 +124,7 @@ namespace UnityZed
         /// <param name="editorInstallationPath">用户选择的 Zed 可执行文件路径</param>
         public void Initialize(string editorInstallationPath)
         {
-            m_Process = new ZedProcess(editorInstallationPath);
+            m_Process = string.IsNullOrWhiteSpace(editorInstallationPath) ? null : new ZedProcess(editorInstallationPath);
         }
 
         //
